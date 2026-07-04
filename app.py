@@ -423,87 +423,110 @@ if "period_label" not in st.session_state:
 if "interval_label" not in st.session_state:
     st.session_state.interval_label = "日足"
 
+# 検索クリアフラグ処理（ウィジェット描画前）
+if st.session_state.get("__clear_search"):
+    del st.session_state["__clear_search"]
+    st.session_state["__search_query"] = ""
+
+# 現在の選択銘柄を確定（selectbox なしで直接管理）
+_stock_keys = list(st.session_state.stocks.keys())
+if "__stock_select" not in st.session_state or st.session_state["__stock_select"] not in _stock_keys:
+    st.session_state["__stock_select"] = _stock_keys[0]
+selected_name = st.session_state["__stock_select"]
+ticker = st.session_state.stocks[selected_name]
+_cur_display = selected_name.split("(")[0].strip()
+
 # ── サイドバー ─────────────────────────────────────────
 st.sidebar.title("銘柄管理")
 
-# 追加フォームのクリア処理（追加ボタン押下後の次のrun）
-if st.session_state.get("__clear_add_form"):
-    del st.session_state["__clear_add_form"]
-    for _k in ["__new_ticker", "__new_name"]:
-        if _k in st.session_state:
-            del st.session_state[_k]
+# ── 現在表示中の銘柄 ──────────────────────────────────
+st.sidebar.markdown(f"""
+<div style="background:var(--surface2);border:1px solid var(--border);
+            border-radius:3px;padding:12px 14px;margin-bottom:10px;">
+  <div style="font-family:var(--mono);font-size:10px;color:var(--muted);
+              letter-spacing:0.18em;margin-bottom:4px;">NOW VIEWING</div>
+  <div style="font-size:15px;color:var(--text);font-weight:600;">{_cur_display}</div>
+  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;">{ticker}</div>
+</div>
+""", unsafe_allow_html=True)
 
-# 銘柄コード変更時にSTOCK_DBから表示名を自動入力
-def _autofill_name():
-    tk = st.session_state.get("__new_ticker", "").strip().upper()
-    if tk in STOCK_DB:
-        st.session_state["__new_name"] = STOCK_DB[tk][0]
-    elif not tk:
-        st.session_state["__new_name"] = ""
-
-# 銘柄追加
-st.sidebar.markdown("**銘柄を追加**")
-_raw_ticker = st.sidebar.text_input(
-    "銘柄コード", key="__new_ticker",
-    placeholder="例: 6762.T",
-    on_change=_autofill_name,
-)
-new_ticker = _raw_ticker.strip().upper()
-
-new_name = st.sidebar.text_input(
-    "表示名", key="__new_name",
-    placeholder="自動入力されます",
-).strip()
-
-if st.sidebar.button("追加", use_container_width=True) and new_ticker:
-    display_name = new_name
-    if not display_name:
-        if new_ticker in STOCK_DB:
-            display_name = STOCK_DB[new_ticker][0]
-        else:
-            try:
-                _info = yf.Ticker(new_ticker).info
-                display_name = (_info.get("longName") or _info.get("shortName") or new_ticker)
-            except Exception:
-                display_name = new_ticker
-    st.session_state.stocks[display_name] = new_ticker
-    st.session_state["__clear_add_form"] = True
-    st.rerun()
-
-# 銘柄削除
-if len(st.session_state.stocks) > 1:
-    to_delete = st.sidebar.selectbox("銘柄を削除", ["（選択）"] + list(st.session_state.stocks.keys()))
-    if st.sidebar.button("削除") and to_delete != "（選択）":
-        del st.session_state.stocks[to_delete]
+# お気に入りトグルボタン（登録か解除のどちらか一方のみ表示）
+_favs_now = load_favorites()
+if ticker in _favs_now:
+    if st.sidebar.button("★ お気に入り解除", use_container_width=True, key="sb_fav_toggle"):
+        del _favs_now[ticker]
+        save_favorites(_favs_now)
+        st.rerun()
+else:
+    if st.sidebar.button("☆ お気に入り登録", use_container_width=True, type="primary", key="sb_fav_toggle"):
+        _favs_now[ticker] = selected_name
+        save_favorites(_favs_now)
         st.rerun()
 
 st.sidebar.divider()
 
-# 銘柄選択（キー付き → プログラムで切り替え可能）
-stock_keys = list(st.session_state.stocks.keys())
-# __pending_switch: ウィジェット描画後のキー変更禁止制約を回避するための中間変数
-if "__pending_switch" in st.session_state:
-    _pending = st.session_state["__pending_switch"]
-    del st.session_state["__pending_switch"]
-    if _pending in stock_keys:
-        st.session_state["__stock_select"] = _pending
-if "__stock_select" not in st.session_state or st.session_state["__stock_select"] not in stock_keys:
-    st.session_state["__stock_select"] = stock_keys[0]
+# ── 銘柄を検索 ────────────────────────────────────────
+st.sidebar.markdown("**🔍 銘柄を検索**")
+_search_query = st.sidebar.text_input(
+    "search", key="__search_query",
+    placeholder="銘柄名・コードで検索",
+    label_visibility="collapsed",
+)
 
-selected_name = st.sidebar.selectbox("表示する銘柄", stock_keys, key="__stock_select")
-ticker = st.session_state.stocks[selected_name]
+if _search_query.strip():
+    _sq = _search_query.strip().upper()
+    _candidates: list[tuple[str, str]] = []
+    _seen: set[str] = set()
+    # STOCK_DB を名称・コードで絞り込み
+    for _tk, (_nm, _) in STOCK_DB.items():
+        if _sq in _tk or _sq in _nm.upper():
+            if _tk not in _seen:
+                _candidates.append((_tk, _nm))
+                _seen.add(_tk)
+    # ユーザー登録済み銘柄も検索
+    for _nm2, _tk2 in st.session_state.stocks.items():
+        _d2 = _nm2.split("(")[0].strip()
+        if _sq in _tk2.upper() or _sq in _d2.upper():
+            if _tk2 not in _seen:
+                _candidates.append((_tk2, _d2))
+                _seen.add(_tk2)
 
-# お気に入りリスト
-favs = load_favorites()
-if favs:
+    if _candidates:
+        for _tk, _nm in _candidates[:6]:
+            if st.sidebar.button(
+                f"{_nm}　{_tk}", key=f"cand_{_tk}", use_container_width=True
+            ):
+                if _nm not in st.session_state.stocks:
+                    st.session_state.stocks[_nm] = _tk
+                st.session_state["__stock_select"] = _nm
+                st.session_state["__clear_search"] = True
+                st.rerun()
+    else:
+        # STOCK_DB にない場合は直接追加オプションを表示
+        _add_tk = _sq if "." in _sq else _sq + ".T"
+        st.sidebar.caption(f"候補なし — {_add_tk} を追加しますか？")
+        if st.sidebar.button(f"+ {_add_tk} を追加", key="cand_direct_add", use_container_width=True):
+            try:
+                _i = yf.Ticker(_add_tk).info
+                _add_nm = _i.get("longName") or _i.get("shortName") or _add_tk
+            except Exception:
+                _add_nm = _add_tk
+            st.session_state.stocks[_add_nm] = _add_tk
+            st.session_state["__stock_select"] = _add_nm
+            st.session_state["__clear_search"] = True
+            st.rerun()
+
+# ── お気に入りリスト ──────────────────────────────────
+_favs_list = load_favorites()
+if _favs_list:
     st.sidebar.divider()
     st.sidebar.markdown("**⭐ お気に入り**")
-    for fav_ticker, fav_name in favs.items():
-        btn_label = f"{'▶ ' if fav_ticker == ticker else ''}{fav_name}"
-        if st.sidebar.button(btn_label, key=f"fav_{fav_ticker}", use_container_width=True):
-            if fav_name not in st.session_state.stocks:
-                st.session_state.stocks[fav_name] = fav_ticker
-            st.session_state["__pending_switch"] = fav_name
+    for _fav_tk, _fav_nm in _favs_list.items():
+        _btn_lbl = f"{'▶ ' if _fav_tk == ticker else ''}{_fav_nm}"
+        if st.sidebar.button(_btn_lbl, key=f"fav_{_fav_tk}", use_container_width=True):
+            if _fav_nm not in st.session_state.stocks:
+                st.session_state.stocks[_fav_nm] = _fav_tk
+            st.session_state["__stock_select"] = _fav_nm
             st.rerun()
 
 # ── 期間ボタン ─────────────────────────────────────────
@@ -620,22 +643,6 @@ st.markdown(f"""
   <div class="ph-period-badge"><span class="ph-badge">{period_lbl}</span></div>
 </div>
 """, unsafe_allow_html=True)
-
-# ── お気に入り登録・解除ボタン ─────────────────────────────
-_fav_col, _ = st.columns([2, 8])
-with _fav_col:
-    if is_fav:
-        if st.button("★ お気に入り解除", use_container_width=True, key="fav_toggle"):
-            _favs = load_favorites()
-            del _favs[ticker]
-            save_favorites(_favs)
-            st.rerun()
-    else:
-        if st.button("☆ お気に入り登録", use_container_width=True, type="primary", key="fav_toggle"):
-            _favs = load_favorites()
-            _favs[ticker] = selected_name
-            save_favorites(_favs)
-            st.rerun()
 
 # ── X軸ラベルを文字列に変換（非営業日ギャップを除去）──────
 if is_yesterday:
@@ -794,5 +801,5 @@ for i, (rel_tk, rel_name) in enumerate(related):
     if rel_cols[i].button("このチャートを表示", key=f"rel_{rel_tk}", use_container_width=True):
         if rel_name not in st.session_state.stocks:
             st.session_state.stocks[rel_name] = rel_tk
-        st.session_state["__pending_switch"] = rel_name
+        st.session_state["__stock_select"] = rel_name
         st.rerun()
