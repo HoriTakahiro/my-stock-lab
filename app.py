@@ -33,15 +33,20 @@ section[data-testid="stSidebar"] {
   background: var(--surface) !important;
   border-right: 1px solid var(--border) !important;
 }
+section[data-testid="stSidebar"] h1 { font-size: 15px !important; margin-bottom: 0.6rem !important; }
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] strong { font-size: 11px !important; }
+section[data-testid="stSidebar"] .stCaption p { font-size: 10px !important; }
 /* ── Buttons ── */
 .stButton > button {
   background: var(--surface2) !important;
   border: 1px solid var(--border) !important;
   color: var(--muted) !important;
   font-family: var(--mono) !important;
-  font-size: 12px !important;
-  letter-spacing: 0.06em !important;
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
   border-radius: 2px !important;
+  padding: 4px 10px !important;
   transition: border-color 0.15s, color 0.15s !important;
   font-weight: 400 !important;
 }
@@ -62,9 +67,10 @@ section[data-testid="stSidebar"] {
   color: var(--text) !important;
   border-radius: 2px !important;
   font-family: var(--mono) !important;
-  font-size: 13px !important;
+  font-size: 12px !important;
+  padding: 4px 10px !important;
 }
-.stTextInput label { color: var(--muted) !important; font-size: 11px !important; }
+.stTextInput label { color: var(--muted) !important; font-size: 10px !important; }
 /* ── Selectbox ── */
 .stSelectbox > div > div {
   background: var(--surface2) !important;
@@ -442,11 +448,11 @@ st.sidebar.title("銘柄管理")
 # ── 現在表示中の銘柄 ──────────────────────────────────
 st.sidebar.markdown(f"""
 <div style="background:var(--surface2);border:1px solid var(--border);
-            border-radius:3px;padding:12px 14px;margin-bottom:10px;">
-  <div style="font-family:var(--mono);font-size:10px;color:var(--muted);
-              letter-spacing:0.18em;margin-bottom:4px;">NOW VIEWING</div>
-  <div style="font-size:15px;color:var(--text);font-weight:600;">{_cur_display}</div>
-  <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;">{ticker}</div>
+            border-radius:3px;padding:8px 12px;margin-bottom:8px;">
+  <div style="font-family:var(--mono);font-size:9px;color:var(--muted);
+              letter-spacing:0.18em;margin-bottom:3px;">NOW VIEWING</div>
+  <div style="font-size:13px;color:var(--text);font-weight:600;">{_cur_display}</div>
+  <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px;">{ticker}</div>
 </div>
 """, unsafe_allow_html=True)
 
