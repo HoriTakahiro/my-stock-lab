@@ -12,7 +12,7 @@ from datetime import date, timedelta
 st.set_page_config(page_title="日本株ダッシュボード", layout="wide")
 
 st.html("""
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=IBM+Plex+Mono:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg:       #0D1117;
@@ -25,6 +25,7 @@ st.html("""
   --text:     #D4D8E8;
   --muted:    #8B9AB5;
   --mono:     'JetBrains Mono', 'Courier New', monospace;
+  --num:      'IBM Plex Mono', 'Courier New', monospace;
 }
 /* ── Layout ── */
 section.main .block-container { padding: 1.2rem 2.5rem 4rem; max-width: 1600px; }
@@ -33,20 +34,20 @@ section[data-testid="stSidebar"] {
   background: var(--surface) !important;
   border-right: 1px solid var(--border) !important;
 }
-section[data-testid="stSidebar"] h1 { font-size: 15px !important; margin-bottom: 0.6rem !important; }
+section[data-testid="stSidebar"] h1 { font-size: 13px !important; margin-bottom: 0.5rem !important; }
 section[data-testid="stSidebar"] p,
-section[data-testid="stSidebar"] strong { font-size: 11px !important; }
-section[data-testid="stSidebar"] .stCaption p { font-size: 10px !important; }
+section[data-testid="stSidebar"] strong { font-size: 10px !important; }
+section[data-testid="stSidebar"] .stCaption p { font-size: 9px !important; }
 /* ── Buttons ── */
 .stButton > button {
   background: var(--surface2) !important;
   border: 1px solid var(--border) !important;
   color: var(--muted) !important;
   font-family: var(--mono) !important;
-  font-size: 11px !important;
-  letter-spacing: 0.05em !important;
+  font-size: 10px !important;
+  letter-spacing: 0.04em !important;
   border-radius: 2px !important;
-  padding: 4px 10px !important;
+  padding: 3px 8px !important;
   transition: border-color 0.15s, color 0.15s !important;
   font-weight: 400 !important;
 }
@@ -67,10 +68,10 @@ section[data-testid="stSidebar"] .stCaption p { font-size: 10px !important; }
   color: var(--text) !important;
   border-radius: 2px !important;
   font-family: var(--mono) !important;
-  font-size: 12px !important;
-  padding: 4px 10px !important;
+  font-size: 11px !important;
+  padding: 3px 8px !important;
 }
-.stTextInput label { color: var(--muted) !important; font-size: 10px !important; }
+.stTextInput label { color: var(--muted) !important; font-size: 9px !important; }
 /* ── Selectbox ── */
 .stSelectbox > div > div {
   background: var(--surface2) !important;
@@ -138,14 +139,15 @@ hr { border-color: var(--border) !important; opacity: 0.7 !important; }
 .ph-name { font-size: 14px; color: var(--text); font-weight: 600; }
 .ph-price-block { display: flex; flex-direction: column; gap: 5px; }
 .ph-price {
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 58px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--amber);
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
+  font-feature-settings: "tnum";
 }
-.ph-change { font-family: var(--mono); font-size: 15px; letter-spacing: 0.03em; }
+.ph-change { font-family: var(--num); font-size: 15px; letter-spacing: 0.02em; font-feature-settings: "tnum"; }
 .ph-change.gain { color: var(--gain); }
 .ph-change.loss { color: var(--loss); }
 .ph-stats { display: flex; gap: 2.5rem; margin-left: auto; align-items: flex-end; padding-bottom: 2px; }
@@ -153,7 +155,7 @@ hr { border-color: var(--border) !important; opacity: 0.7 !important; }
   font-size: 10px; color: var(--muted);
   letter-spacing: 0.1em; margin-bottom: 5px; text-transform: uppercase;
 }
-.ph-stat-value { font-family: var(--mono); font-size: 17px; color: var(--text); }
+.ph-stat-value { font-family: var(--num); font-size: 17px; color: var(--text); font-feature-settings: "tnum"; }
 .ph-stat-value.gain { color: var(--gain); }
 .ph-stat-value.loss { color: var(--loss); }
 .ph-period-badge { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; padding-bottom: 2px; }
@@ -184,9 +186,10 @@ hr { border-color: var(--border) !important; opacity: 0.7 !important; }
 }
 .ledger-table th.l-ind { text-align: left; padding-left: 0; }
 .ledger-table td {
-  padding: 11px 18px; font-family: var(--mono);
+  padding: 11px 18px; font-family: var(--num);
   font-size: 14px; color: var(--text);
   text-align: right; border-bottom: 1px solid rgba(44,56,84,0.45);
+  font-feature-settings: "tnum";
 }
 .ledger-table td.l-ind {
   text-align: left; font-family: -apple-system,'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif;
@@ -448,11 +451,11 @@ st.sidebar.title("銘柄管理")
 # ── 現在表示中の銘柄 ──────────────────────────────────
 st.sidebar.markdown(f"""
 <div style="background:var(--surface2);border:1px solid var(--border);
-            border-radius:3px;padding:8px 12px;margin-bottom:8px;">
-  <div style="font-family:var(--mono);font-size:9px;color:var(--muted);
-              letter-spacing:0.18em;margin-bottom:3px;">NOW VIEWING</div>
-  <div style="font-size:13px;color:var(--text);font-weight:600;">{_cur_display}</div>
-  <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px;">{ticker}</div>
+            border-radius:3px;padding:7px 10px;margin-bottom:6px;">
+  <div style="font-family:var(--mono);font-size:8px;color:var(--muted);
+              letter-spacing:0.18em;margin-bottom:2px;">NOW VIEWING</div>
+  <div style="font-size:12px;color:var(--text);font-weight:600;">{_cur_display}</div>
+  <div style="font-family:var(--num);font-size:9px;color:var(--muted);margin-top:2px;">{ticker}</div>
 </div>
 """, unsafe_allow_html=True)
 
